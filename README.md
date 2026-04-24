@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DevBurnout Insight Pro
 
-## Getting Started
+Static, data-science-focused web app for developer burnout analysis and prediction.
 
-First, run the development server:
+## Features
+
+- Landing page with product positioning and CTAs
+- App shell with pages: `overview`, `eda`, `modeling`, `explainability`, `predictor`, `recommendations`, `report`
+- CSV-based analytics from `public/data/developer_burnout_dataset_7000.csv`
+- Interactive predictor with explainable risk output
+- JSON report export + print-friendly report view
+- Static export ready (Vercel, Netlify, GitHub Pages)
+
+## Run Locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Build and Type Check
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npx tsc --noEmit
+```
 
-## Learn More
+## Static Deployment
 
-To learn more about Next.js, take a look at the following resources:
+This app is configured with `output: "export"`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Vercel: import repo and deploy (static output supported)
+- Netlify: publish directory `.next` (Next plugin) or use static export flow
+- GitHub Pages: use a workflow to deploy exported files from build artifacts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Dataset
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Source file: `public/data/developer_burnout_dataset_7000.csv`
+- Columns include workload, sleep, caffeine, bugs, meetings, screen time, exercise, stress, and `burnout_level`

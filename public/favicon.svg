@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Transparent background -->
+  <!-- White abstract shape representing DevBurnout -->
+  <!-- Simple abstract "burning flame" shape -->
+  <path d="M16 6C13 6 10.5 8 10.5 11C10.5 14.5 14 15 16 18C18 15 21.5 14.5 21.5 11C21.5 8 19 6 16 6Z" fill="white"/>
+  <path d="M16 18C12 18 8.5 20 8.5 24C8.5 26 10 27 12 27C13.5 29 15 30 16 30C17 30 18.5 29 20 27C22 27 23.5 26 23.5 24C23.5 20 20 18 16 18Z" fill="white"/>
+</svg>
