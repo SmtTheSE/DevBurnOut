@@ -17,15 +17,27 @@ export interface DeveloperRecord {
 
 export interface DatasetSummary {
   totalRecords: number;
+  completeRecords: number;
+  droppedRecords: number;
   missingCells: number;
   missingRate: number;
+  nullsPerColumn: Record<string, number>;
   burnoutCounts: Record<BurnoutLevel, number>;
   averages: Record<string, number>;
+}
+
+export interface PredictionDriver {
+  feature: string;
+  contribution: number;
+  direction: "up" | "down";
+  value: number;
+  populationMean: number;
+  delta: number;
 }
 
 export interface PredictionResult {
   burnout: BurnoutLevel;
   probability: Record<BurnoutLevel, number>;
   riskScore: number;
-  drivers: string[];
+  drivers: PredictionDriver[];
 }

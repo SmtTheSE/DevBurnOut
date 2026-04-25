@@ -1,34 +1,32 @@
 "use client";
 
-import { predictBurnout } from "@/lib/ml/predict";
-import { useMemo, useState } from "react";
+import { POPULATION_MEDIAN, MODEL_PERFORMANCE, FEATURES } from "@/lib/ml/coefficients";
+import { predictBurnout, PredictorFeature, PredictorInput } from "@/lib/ml/predict";
+import { setPrediction } from "@/lib/state/predictionStore";
+import { useEffect, useMemo, useState } from "react";
 
-const initial = {
-  age: 30,
-  experience_years: 8,
-  daily_work_hours: 9,
-  sleep_hours: 6.5,
-  caffeine_intake: 3,
-  bugs_per_day: 9,
-  commits_per_day: 14,
-  meetings_per_day: 4,
-  screen_time: 11,
-  exercise_hours: 0.8,
-  stress_level: 60,
-};
+const FIELDS: PredictorFeature[] = [...FEATURES] as PredictorFeature[];
 
-const LABELS: Record<string, string> = {
-  age:              "Age",
-  experience_years: "Experience (years)",
-  daily_work_hours: "Daily Work Hours",
-  sleep_hours:      "Sleep Hours",
-  caffeine_intake:  "Caffeine Intake (cups)",
-  bugs_per_day:     "Bugs per Day",
-  commits_per_day:  "Commits per Day",
-  meetings_per_day: "Meetings per Day",
-  screen_time:      "Screen Time (hours)",
-  exercise_hours:   "Exercise Hours",
-  stress_level:     "Stress Level (0–100)",
+const initialInput = (): PredictorInput => ({
+  daily_work_hours: POPULATION_MEDIAN.daily_work_hours,
+  sleep_hours: POPULATION_MEDIAN.sleep_hours,
+  caffeine_intake: POPULATION_MEDIAN.caffeine_intake,
+  bugs_per_day: POPULATION_MEDIAN.bugs_per_day,
+  meetings_per_day: POPULATION_MEDIAN.meetings_per_day,
+  screen_time: POPULATION_MEDIAN.screen_time,
+  exercise_hours: POPULATION_MEDIAN.exercise_hours,
+  stress_level: POPULATION_MEDIAN.stress_level,
+});
+
+const FIELD_META: Record<PredictorFeature, { label: string; min: number; max: number; step: number; suffix?: string }> = {
+  daily_work_hours: { label: "Daily Work Hours", min: 0, max: 16, step: 0.1, suffix: "h" },
+  sleep_hours:      { label: "Sleep Hours", min: 0, max: 12, step: 0.1, suffix: "h" },
+  caffeine_intake:  { label: "Caffeine Intake", min: 0, max: 12, step: 1, suffix: " cups" },
+  bugs_per_day:     { label: "Bugs per Day", min: 0, max: 30, step: 1 },
+  meetings_per_day: { label: "Meetings per Day", min: 0, max: 12, step: 1 },
+  screen_time:      { label: "Screen Time", min: 0, max: 18, step: 0.1, suffix: "h" },
+  exercise_hours:   { label: "Exercise Hours", min: 0, max: 4, step: 0.1, suffix: "h" },
+  stress_level:     { label: "Stress Level", min: 0, max: 100, step: 1, suffix: "/100" },
 };
 
 const LEVEL_COLOR: Record<string, string> = {
@@ -44,8 +42,12 @@ const LEVEL_SOFT: Record<string, string> = {
 };
 
 export default function PredictorPage() {
-  const [form, setForm] = useState(initial);
+  const [form, setForm] = useState<PredictorInput>(initialInput());
   const prediction = useMemo(() => predictBurnout(form), [form]);
+
+  useEffect(() => {
+    setPrediction(form, prediction);
+  }, [form, prediction]);
 
   const levelColor = LEVEL_COLOR[prediction.burnout] ?? "var(--accent)";
   const levelSoft  = LEVEL_SOFT[prediction.burnout]  ?? "var(--accent-soft)";
@@ -62,10 +64,14 @@ export default function PredictorPage() {
           letterSpacing: "-0.02em",
           marginBottom: "0.375rem",
         }}>
-          Risk Predictor Tool
+          Risk Predictor
         </h1>
         <p style={{ fontFamily: "var(--font-body)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-          Adjust developer metrics below to compute a burnout risk prediction
+          Logistic-regression model trained on 5,490 complete-case rows ·{" "}
+          <span className="mono" style={{ color: "var(--text)" }}>
+            {(MODEL_PERFORMANCE.logisticRegression.accuracy * 100).toFixed(2)}%
+          </span>{" "}
+          test accuracy
         </p>
       </div>
 
@@ -76,7 +82,6 @@ export default function PredictorPage() {
         alignItems: "start",
       }}>
 
-        {/* Input form */}
         <div className="card animate-fade-up-delay-1">
           <h3 style={{
             fontFamily: "var(--font-syne)",
@@ -88,33 +93,42 @@ export default function PredictorPage() {
             Input Features
           </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {Object.entries(form).map(([key, value]) => (
-              <label key={key} style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                <span style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "0.6875rem",
-                  fontWeight: 600,
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                  color: "var(--text-muted)",
-                }}>
-                  {LABELS[key] ?? key}
-                </span>
-                <input
-                  type="number"
-                  value={value}
-                  step="0.1"
-                  onChange={(e) => setForm((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
-                />
-              </label>
-            ))}
+            {FIELDS.map((key) => {
+              const meta = FIELD_META[key];
+              const value = form[key];
+              return (
+                <label key={key} style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+                  <span style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.6875rem",
+                    fontWeight: 600,
+                    letterSpacing: "0.06em",
+                    textTransform: "uppercase",
+                    color: "var(--text-muted)",
+                  }}>
+                    <span>{meta.label}</span>
+                    <span style={{ color: "var(--text)" }}>{value}{meta.suffix ?? ""}</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={meta.min}
+                    max={meta.max}
+                    step={meta.step}
+                    value={value}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, [key]: Number(e.target.value) }))
+                    }
+                  />
+                </label>
+              );
+            })}
           </div>
         </div>
 
-        {/* Prediction output */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
-          {/* Main verdict */}
           <div className="card animate-fade-up-delay-2" style={{
             background: levelSoft,
             border: `1px solid ${levelColor}30`,
@@ -151,7 +165,6 @@ export default function PredictorPage() {
             </div>
           </div>
 
-          {/* Probability breakdown */}
           <div className="card animate-fade-up-delay-3">
             <h3 style={{
               fontFamily: "var(--font-syne)",
@@ -191,6 +204,62 @@ export default function PredictorPage() {
                         transition: "width 400ms ease",
                       }} />
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 style={{
+              fontFamily: "var(--font-syne)",
+              fontWeight: 700,
+              fontSize: "0.9375rem",
+              color: "var(--text)",
+              marginBottom: "1rem",
+            }}>
+              Top Drivers
+            </h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+              {prediction.drivers.map((d) => {
+                const isPush = d.direction === "up";
+                const tagColor = isPush ? levelColor : "var(--low)";
+                return (
+                  <div key={d.feature} style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                    padding: "0.625rem 0.75rem",
+                    border: "1px solid var(--border-soft)",
+                    borderRadius: "var(--radius)",
+                    background: "var(--surface)",
+                  }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.125rem" }}>
+                      <span className="mono" style={{
+                        fontSize: "0.75rem",
+                        color: "var(--text)",
+                        fontWeight: 600,
+                      }}>
+                        {d.feature}
+                      </span>
+                      <span style={{
+                        fontFamily: "var(--font-body)",
+                        fontSize: "0.75rem",
+                        color: "var(--text-muted)",
+                      }}>
+                        {d.value} vs population mean {d.populationMean.toFixed(2)} ({d.delta >= 0 ? "+" : ""}{d.delta})
+                      </span>
+                    </div>
+                    <span className="mono" style={{
+                      fontSize: "0.6875rem",
+                      fontWeight: 700,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      color: tagColor,
+                    }}>
+                      {isPush ? "↑ pushes " : "↓ pushes away from "}{prediction.burnout}
+                    </span>
                   </div>
                 );
               })}

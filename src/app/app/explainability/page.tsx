@@ -1,9 +1,7 @@
 "use client";
 
-
-import { featureCorrelation } from "@/lib/data/statistics";
-import { useDataset } from "@/lib/data/useDataset";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CLASSES, COEFS, FEATURES, FEATURE_CORRELATIONS } from "@/lib/ml/coefficients";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const TOOLTIP_STYLE = {
   background: "var(--surface-2)",
@@ -16,34 +14,20 @@ const TOOLTIP_STYLE = {
 };
 
 export default function ExplainabilityPage() {
-  const { rows, loading } = useDataset();
+  const corrData = Object.entries(FEATURE_CORRELATIONS)
+    .map(([feature, corr]) => ({ feature, corr, abs: Math.abs(corr) }))
+    .sort((a, b) => b.abs - a.abs);
 
-  if (loading) {
-    return (
-      <div style={{ textAlign: "center", padding: "6rem 0" }}>
-        <div style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "0.75rem",
-          fontFamily: "var(--font-mono)",
-          fontSize: "0.8125rem",
-          color: "var(--text-muted)",
-        }}>
-          <span style={{
-            width: "8px", height: "8px",
-            borderRadius: "50%",
-            background: "var(--accent)",
-            animation: "pulse-slow 1.5s ease-in-out infinite",
-          }} />
-          Loading explainability…
-        </div>
-      </div>
-    );
-  }
+  const coefData = FEATURES.map((feature, i) => ({
+    feature,
+    Low:    Number(COEFS[0][i].toFixed(3)),
+    Medium: Number(COEFS[1][i].toFixed(3)),
+    High:   Number(COEFS[2][i].toFixed(3)),
+  }));
 
-  const top = featureCorrelation(rows)
-    .slice(0, 6)
-    .map((x) => ({ ...x, abs: Math.abs(x.corr) }));
+  const stressIdx = FEATURES.indexOf("stress_level");
+  const stressLowCoef = COEFS[0][stressIdx];
+  const stressHighCoef = COEFS[2][stressIdx];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -60,7 +44,7 @@ export default function ExplainabilityPage() {
           Explainability Center
         </h1>
         <p style={{ fontFamily: "var(--font-body)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-          Feature importance via correlation proxy — which signals drive burnout risk
+          Standardized logistic regression coefficients · which signals drive each class
         </p>
       </div>
 
@@ -72,11 +56,11 @@ export default function ExplainabilityPage() {
           color: "var(--text)",
           marginBottom: "1.5rem",
         }}>
-          Global Feature Importance (Correlation Proxy)
+          Standardized Coefficients per Class
         </h3>
-        <div style={{ height: "300px" }}>
+        <div style={{ height: "340px" }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={top} margin={{ top: 4, right: 16, left: 0, bottom: 60 }}>
+            <BarChart data={coefData} margin={{ top: 4, right: 16, left: 0, bottom: 60 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis
                 dataKey="feature"
@@ -95,14 +79,69 @@ export default function ExplainabilityPage() {
               <Tooltip
                 contentStyle={TOOLTIP_STYLE}
                 cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                formatter={(value) => Number(value).toFixed(3)}
               />
-              <Bar dataKey="abs" fill="var(--medium)" radius={[4, 4, 0, 0]} />
+              <Legend wrapperStyle={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem" }} />
+              <Bar dataKey="Low" fill="var(--low)" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="Medium" fill="var(--medium)" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="High" fill="var(--high)" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p style={{
+          fontFamily: "var(--font-body)",
+          fontSize: "0.8125rem",
+          color: "var(--text-muted)",
+          marginTop: "1rem",
+          lineHeight: 1.55,
+        }}>
+          Bars above zero push the prediction toward that class; bars below zero push away. {CLASSES.length}-class
+          multinomial LR; values are coefficients on standardized features.
+        </p>
+      </div>
+
+      <div className="card animate-fade-up-delay-2">
+        <h3 style={{
+          fontFamily: "var(--font-syne)",
+          fontWeight: 700,
+          fontSize: "0.9375rem",
+          color: "var(--text)",
+          marginBottom: "1.5rem",
+        }}>
+          Pearson Correlation with Burnout (all 11 features)
+        </h3>
+        <div style={{ height: "320px" }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={corrData} margin={{ top: 4, right: 16, left: 0, bottom: 60 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis
+                dataKey="feature"
+                interval={0}
+                angle={-25}
+                textAnchor="end"
+                tick={{ fill: "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                axisLine={{ stroke: "var(--border)" }}
+                tickLine={false}
+              />
+              <YAxis
+                tick={{ fill: "var(--text-muted)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                axisLine={false}
+                tickLine={false}
+                domain={[-1, 1]}
+              />
+              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                formatter={(value) => Number(value).toFixed(3)} />
+              <Bar dataKey="corr" radius={[3, 3, 0, 0]}>
+                {corrData.map((c) => (
+                  <Cell key={c.feature} fill={Math.abs(c.corr) < 0.05 ? "var(--text-muted)" : c.corr >= 0 ? "var(--accent)" : "var(--low)"} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="card animate-fade-up-delay-2">
+      <div className="card animate-fade-up-delay-3">
         <h3 style={{
           fontFamily: "var(--font-syne)",
           fontWeight: 700,
@@ -114,10 +153,26 @@ export default function ExplainabilityPage() {
         </h3>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           {[
-            { label: "Primary driver", text: "stress_level is the dominant predictor, with the highest absolute correlation to burnout classification." },
-            { label: "Workload signals", text: "daily_work_hours, screen_time, and meetings_per_day form a cluster of secondary risk amplifiers." },
-            { label: "Protective factors", text: "sleep_hours and exercise_hours trend inversely with burnout — higher values associate with lower risk." },
-            { label: "Causality caveat", text: "These signals are predictive correlates, not causal drivers. Intervening on them requires holistic context." },
+            {
+              label: "Primary driver",
+              text: `stress_level dominates: coefficient ${stressHighCoef.toFixed(2)} for the High class and ${stressLowCoef.toFixed(2)} for Low. Every other feature contributes |coef| < 0.5.`,
+            },
+            {
+              label: "Workload cluster",
+              text: "daily_work_hours, screen_time, and bugs_per_day form a secondary positive driver group. Note that daily_work_hours and screen_time correlate at r=0.93, so their individual coefficients are partly distributed across each other.",
+            },
+            {
+              label: "Protective factors",
+              text: "sleep_hours and exercise_hours have negative High-class coefficients — higher values reduce predicted risk.",
+            },
+            {
+              label: "Noise features",
+              text: "age, experience_years, and commits_per_day were excluded from the model because their target correlations were below ±0.03 (statistical noise).",
+            },
+            {
+              label: "Causality caveat",
+              text: "These signals are correlates, not causes. Acting on them is reasonable risk mitigation, not deterministic intervention.",
+            },
           ].map(({ label, text }) => (
             <div key={label} style={{
               background: "var(--surface)",
@@ -136,14 +191,13 @@ export default function ExplainabilityPage() {
               }}>
                 {label}
               </div>
-              <p style={{ fontFamily: "var(--font-body)", color: "var(--text-muted)", fontSize: "0.875rem", lineHeight: 1.6 }}>
+              <p style={{ fontFamily: "var(--font-body)", color: "var(--text-muted)", fontSize: "0.875rem", lineHeight: 1.6, margin: 0 }}>
                 {text}
               </p>
             </div>
           ))}
         </div>
       </div>
-
     </div>
   );
 }

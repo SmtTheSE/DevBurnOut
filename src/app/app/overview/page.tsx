@@ -1,110 +1,259 @@
 "use client";
 
-import { Card } from "@/components/ui/Card";
-import { useDataset } from "@/lib/data/useDataset";
 import { summarizeDataset } from "@/lib/data/statistics";
+import { useDataset } from "@/lib/data/useDataset";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-const COLORS = ["#22c55e", "#f59e0b", "#ef4444"]; // green, amber, red
+const PIE_COLORS: Record<string, string> = {
+  Low:    "var(--low)",
+  Medium: "var(--medium)",
+  High:   "var(--high)",
+};
+
+const TOOLTIP_STYLE = {
+  background: "var(--surface-2)",
+  border: "1px solid var(--border)",
+  borderRadius: "10px",
+  fontFamily: "var(--font-mono)",
+  fontSize: "0.8rem",
+  color: "var(--text)",
+  boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+};
+
+function StatCard({ label, value, sub, accent }: { label: string; value: string; sub: string; accent?: string }) {
+  return (
+    <div className="card">
+      <div style={{
+        fontFamily: "var(--font-mono)",
+        fontSize: "0.6875rem",
+        fontWeight: 600,
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        color: "var(--text-muted)",
+        marginBottom: "0.625rem",
+      }}>
+        {label}
+      </div>
+      <div style={{
+        fontFamily: "var(--font-syne)",
+        fontWeight: 800,
+        fontSize: "1.875rem",
+        color: accent ?? "var(--text)",
+        lineHeight: 1.05,
+        letterSpacing: "-0.02em",
+      }}>
+        {value}
+      </div>
+      <div style={{
+        fontFamily: "var(--font-body)",
+        color: "var(--text-muted)",
+        fontSize: "0.8125rem",
+        marginTop: "0.375rem",
+      }}>
+        {sub}
+      </div>
+    </div>
+  );
+}
 
 export default function OverviewPage() {
-  const { rows, loading } = useDataset();
-  if (loading) return <p className="text-white dark:text-white animate-pulse py-20 text-center">Loading dataset...</p>;
-  const summary = summarizeDataset(rows);
-  const chartData = Object.entries(summary.burnoutCounts).map(([name, value]) => ({ name, value }));
+  const data = useDataset();
+
+  if (data.loading) {
+    return (
+      <div style={{ textAlign: "center", padding: "6rem 0" }}>
+        <div style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          fontFamily: "var(--font-mono)",
+          fontSize: "0.8125rem",
+          color: "var(--text-muted)",
+        }}>
+          <span style={{
+            width: "8px", height: "8px",
+            borderRadius: "50%",
+            background: "var(--accent)",
+            animation: "pulse-slow 1.5s ease-in-out infinite",
+          }} />
+          Loading dataset…
+        </div>
+      </div>
+    );
+  }
+
+  const summary = summarizeDataset(data);
+  const pieData = (Object.entries(summary.burnoutCounts) as [keyof typeof summary.burnoutCounts, number][])
+    .map(([name, value]) => ({ name, value }));
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-white dark:text-white">Analytics Dashboard</h1>
-        <p className="text-white dark:text-white mt-2">Analysis of 7,000+ developer records with risk assessment</p>
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+
+      <div className="animate-fade-up">
+        <h1 style={{
+          fontFamily: "var(--font-syne)",
+          fontWeight: 800,
+          fontSize: "clamp(1.5rem, 4vw, 2rem)",
+          color: "var(--text)",
+          letterSpacing: "-0.02em",
+          marginBottom: "0.375rem",
+        }}>
+          Analytics Dashboard
+        </h1>
+        <p style={{ fontFamily: "var(--font-body)", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          {summary.completeRecords.toLocaleString()} complete-case developers analysed of{" "}
+          {summary.totalRecords.toLocaleString()} raw rows
+        </p>
       </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card title="Total Records">
-          <p className="text-3xl font-bold text-white dark:text-white">{summary.totalRecords}</p>
-          <p className="text-white dark:text-white text-sm mt-1">Developers analyzed</p>
-        </Card>
-        <Card title="Missing Rate">
-          <p className="text-3xl font-bold text-white dark:text-white">{(summary.missingRate * 100).toFixed(2)}%</p>
-          <p className="text-white dark:text-white text-sm mt-1">Data completeness</p>
-        </Card>
-        <Card title="Avg Stress Level">
-          <p className="text-3xl font-bold text-white dark:text-white">{summary.averages.stress_level.toFixed(1)}</p>
-          <p className="text-white dark:text-white text-sm mt-1">On a scale of 1-10</p>
-        </Card>
-        <Card title="Avg Work Hours">
-          <p className="text-3xl font-bold text-white dark:text-white">{summary.averages.daily_work_hours.toFixed(1)}</p>
-          <p className="text-white dark:text-white text-sm mt-1">Daily average</p>
-        </Card>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+        gap: "1rem",
+      }}>
+        <StatCard
+          label="Complete Cases"
+          value={summary.completeRecords.toLocaleString()}
+          sub={`${summary.droppedRecords.toLocaleString()} rows dropped (row-aligned nulls)`}
+        />
+        <StatCard
+          label="Missing Rate"
+          value={`${(summary.missingRate * 100).toFixed(2)}%`}
+          sub={`${summary.missingCells.toLocaleString()} cells across ${Object.keys(summary.nullsPerColumn).length} columns`}
+        />
+        <StatCard
+          label="Avg Stress Level"
+          value={summary.averages.stress_level.toFixed(1)}
+          sub="On a scale of 0–100"
+          accent="var(--medium)"
+        />
+        <StatCard
+          label="Avg Work Hours"
+          value={`${summary.averages.daily_work_hours.toFixed(1)}h`}
+          sub="Daily average across all classes"
+        />
       </div>
-      
-      <div className="bg-white dark:bg-slate-800/50 backdrop-blur-sm border border-slate-200 dark:border-slate-700 rounded-2xl p-6">
-        <h3 className="text-lg font-semibold text-white dark:text-white mb-6">Burnout Distribution</h3>
-        <div className="h-80">
+
+      <div className="card">
+        <h3 style={{
+          fontFamily: "var(--font-syne)",
+          fontWeight: 700,
+          fontSize: "0.9375rem",
+          color: "var(--text)",
+          marginBottom: "1.25rem",
+        }}>
+          Burnout Distribution
+        </h3>
+        <div style={{ height: "320px" }}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
-              <Pie 
-                data={chartData} 
-                dataKey="value" 
-                nameKey="name" 
-                cx="50%" 
-                cy="50%" 
-                innerRadius={60} 
-                outerRadius={100} 
+              <Pie
+                data={pieData}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={70}
+                outerRadius={110}
                 paddingAngle={2}
-                label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
+                label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(1)}%`}
+                stroke="var(--bg)"
               >
-                {chartData.map((_, idx) => <Cell key={idx} fill={COLORS[idx]} />)}
+                {pieData.map((d) => <Cell key={d.name} fill={PIE_COLORS[d.name] ?? "var(--accent)"} />)}
               </Pie>
-              <Tooltip 
-                formatter={(value) => [`${value}`, 'Count']}
-                contentStyle={{ 
-                  backgroundColor: 'rgb(30, 41, 59)', 
-                  borderColor: 'rgb(51, 65, 85)',
-                  borderRadius: '0.5rem',
-                  color: 'white'
-                }}
+              <Tooltip
+                formatter={(value) => [Number(value).toLocaleString(), "Count"]}
+                contentStyle={TOOLTIP_STYLE}
               />
             </PieChart>
           </ResponsiveContainer>
         </div>
       </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card title="Risk Factors Overview">
-          <ul className="space-y-3">
-            {Object.entries(summary.averages).slice(0, 5).map(([key, value]) => (
-              <li key={key} className="flex justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
-                <span className="text-white dark:text-white capitalize">{key.replace(/_/g, ' ')}</span>
-                <span className="text-white dark:text-white">{typeof value === 'number' ? value.toFixed(2) : value}</span>
-              </li>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+        gap: "1rem",
+      }}>
+        <div className="card">
+          <h3 style={{
+            fontFamily: "var(--font-syne)",
+            fontWeight: 700,
+            fontSize: "0.9375rem",
+            color: "var(--text)",
+            marginBottom: "1rem",
+          }}>
+            Average Risk Factors
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+            {[
+              ["daily_work_hours", "h"],
+              ["sleep_hours", "h"],
+              ["screen_time", "h"],
+              ["stress_level", "/100"],
+              ["bugs_per_day", ""],
+            ].map(([key, suffix]) => (
+              <div key={key} style={{
+                display: "flex",
+                justifyContent: "space-between",
+                paddingBottom: "0.5rem",
+                borderBottom: "1px solid var(--border-soft)",
+                fontFamily: "var(--font-body)",
+                fontSize: "0.875rem",
+              }}>
+                <span style={{ color: "var(--text-muted)", textTransform: "capitalize" }}>
+                  {key.replace(/_/g, " ")}
+                </span>
+                <span className="mono" style={{ color: "var(--text)", fontWeight: 600 }}>
+                  {summary.averages[key].toFixed(2)}{suffix}
+                </span>
+              </div>
             ))}
-          </ul>
-        </Card>
-        
-        <Card title="At-Risk Developers">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 rounded-lg" style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)' }}>
-              <span className="text-white dark:text-white">High Risk</span>
-              <span className="text-white dark:text-white font-bold" style={{ color: '#ef4444' }}>
-                {summary.burnoutCounts.High || 0} devs
-              </span>
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg" style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)' }}>
-              <span className="text-white dark:text-white">Medium Risk</span>
-              <span className="text-white dark:text-white font-bold" style={{ color: '#f59e0b' }}>
-                {summary.burnoutCounts.Medium || 0} devs
-              </span>
-            </div>
-            <div className="flex items-center justify-between p-3 rounded-lg" style={{ backgroundColor: 'rgba(34, 197, 94, 0.1)' }}>
-              <span className="text-white dark:text-white">Low Risk</span>
-              <span className="text-white dark:text-white font-bold" style={{ color: '#22c55e' }}>
-                {summary.burnoutCounts.Low || 0} devs
-              </span>
-            </div>
           </div>
-        </Card>
+        </div>
+
+        <div className="card">
+          <h3 style={{
+            fontFamily: "var(--font-syne)",
+            fontWeight: 700,
+            fontSize: "0.9375rem",
+            color: "var(--text)",
+            marginBottom: "1rem",
+          }}>
+            At-Risk Developers
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+            {(["High", "Medium", "Low"] as const).map((level) => {
+              const count = summary.burnoutCounts[level];
+              const pct = (count / summary.completeRecords) * 100;
+              return (
+                <div key={level} style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "0.625rem 0.875rem",
+                  borderRadius: "var(--radius)",
+                  background: `var(--${level.toLowerCase()}-soft)`,
+                  border: `1px solid ${PIE_COLORS[level]}30`,
+                }}>
+                  <span style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    textTransform: "uppercase",
+                    color: PIE_COLORS[level],
+                  }}>
+                    {level} Risk
+                  </span>
+                  <span className="mono" style={{ fontWeight: 600, color: PIE_COLORS[level] }}>
+                    {count.toLocaleString()} · {pct.toFixed(1)}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

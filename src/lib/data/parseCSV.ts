@@ -15,7 +15,14 @@ const FIELDS = [
   "stress_level",
 ] as const;
 
-export async function loadDataset(): Promise<DeveloperRecord[]> {
+export interface DatasetLoadResult {
+  rows: DeveloperRecord[];
+  totalRows: number;
+  droppedRows: number;
+  nullsPerColumn: Record<string, number>;
+}
+
+export async function loadDataset(): Promise<DatasetLoadResult> {
   const res = await fetch("/data/developer_burnout_dataset_7000.csv");
   const csvText = await res.text();
   const parsed = Papa.parse<Record<string, string>>(csvText, {
@@ -23,25 +30,47 @@ export async function loadDataset(): Promise<DeveloperRecord[]> {
     skipEmptyLines: true,
   });
 
+  const totalRows = parsed.data.length;
+  const nullsPerColumn: Record<string, number> = { burnout_level: 0 };
+  for (const f of FIELDS) nullsPerColumn[f] = 0;
+
   const rows: DeveloperRecord[] = [];
   for (const raw of parsed.data) {
-    if (!raw.burnout_level) continue;
-    const numeric = {} as Record<(typeof FIELDS)[number], number>;
     let valid = true;
+    const numeric = {} as Record<(typeof FIELDS)[number], number>;
     for (const field of FIELDS) {
-      const value = Number(raw[field]);
-      if (!Number.isFinite(value)) {
+      const cell = raw[field];
+      if (cell === undefined || cell === null || cell === "") {
+        nullsPerColumn[field] += 1;
         valid = false;
-        break;
+        continue;
+      }
+      const value = Number(cell);
+      if (!Number.isFinite(value)) {
+        nullsPerColumn[field] += 1;
+        valid = false;
+        continue;
       }
       numeric[field] = value;
     }
+
+    const label = raw.burnout_level;
+    if (!label || !["Low", "Medium", "High"].includes(label)) {
+      nullsPerColumn.burnout_level += 1;
+      valid = false;
+    }
+
     if (!valid) continue;
-    if (!["Low", "Medium", "High"].includes(raw.burnout_level)) continue;
     rows.push({
       ...numeric,
-      burnout_level: raw.burnout_level as DeveloperRecord["burnout_level"],
+      burnout_level: label as DeveloperRecord["burnout_level"],
     });
   }
-  return rows;
+
+  return {
+    rows,
+    totalRows,
+    droppedRows: totalRows - rows.length,
+    nullsPerColumn,
+  };
 }
